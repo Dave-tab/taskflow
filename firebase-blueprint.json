@@ -1,0 +1,147 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile metadata for an authenticated TaskFlow user. Passwords are never stored here.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Account email address.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User's display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt"]
+    },
+    "TaskList": {
+      "title": "TaskList",
+      "description": "A personal task list owned by a single authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document identifier matching the Firestore document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the task list.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the list is pinned to the top of the dashboard."
+        },
+        "recurrence": {
+          "type": "string",
+          "enum": ["none", "daily", "weekly"],
+          "description": "Optional recurring cadence for reusable checklists."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the list was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the list or its items were last updated."
+        }
+      },
+      "required": ["id", "name", "createdAt", "updatedAt"]
+    },
+    "TaskItem": {
+      "title": "TaskItem",
+      "description": "A single task item belonging to a user's personal task list.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document identifier matching the Firestore document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "text": {
+          "type": "string",
+          "description": "Task description text.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the task is completed."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Optional due date (YYYY-MM-DD) or date/time (YYYY-MM-DDTHH:MM).",
+          "maxLength": 32,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high"],
+          "description": "Optional priority level."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional short note for confirmation numbers, addresses, or links.",
+          "maxLength": 500
+        },
+        "color": {
+          "type": "string",
+          "enum": ["default", "blue", "emerald", "amber", "rose", "violet", "slate"],
+          "description": "Optional subtle visual accent color for the task row."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the task was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the task was last updated."
+        }
+      },
+      "required": ["id", "text", "completed", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents accessible only to the owning user."
+    },
+    "/users/{userId}/lists/{listId}": {
+      "schema": { "$ref": "#/entities/TaskList" },
+      "description": "Personal task lists owned by userId."
+    },
+    "/users/{userId}/lists/{listId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/TaskItem" },
+      "description": "Individual tasks inside listId owned by userId."
+    }
+  }
+}

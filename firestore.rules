@@ -1,0 +1,193 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all unmatched paths by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints (synced with firebase-blueprint.json) ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt']) &&
+        data.uid is string &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 254 &&
+        data.displayName is string &&
+        data.displayName.trim().size() >= 1 &&
+        data.displayName.size() <= 80 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTaskList(data, listId) {
+      return data.keys().hasAll(['id', 'name', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'pinned', 'recurrence', 'createdAt', 'updatedAt']) &&
+        data.id is string &&
+        isValidId(data.id) &&
+        data.id == listId &&
+        data.name is string &&
+        data.name.trim().size() >= 1 &&
+        data.name.size() <= 100 &&
+        (!('pinned' in data) || data.pinned is bool) &&
+        (!('recurrence' in data) || data.recurrence in ['none', 'daily', 'weekly']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTaskItem(data, itemId) {
+      return data.keys().hasAll(['id', 'text', 'completed', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'text', 'completed', 'dueDate', 'priority', 'notes', 'color', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string &&
+        isValidId(data.id) &&
+        data.id == itemId &&
+        data.text is string &&
+        data.text.trim().size() >= 1 &&
+        data.text.size() <= 500 &&
+        data.completed is bool &&
+        (!('dueDate' in data) || data.dueDate == null || (
+          data.dueDate is string &&
+          data.dueDate.size() <= 32 &&
+          data.dueDate.matches('^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2})?$')
+        )) &&
+        (!('priority' in data) || data.priority in ['low', 'medium', 'high']) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        (!('color' in data) || data.color in ['default', 'blue', 'emerald', 'amber', 'rose', 'violet', 'slate']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      // PII isolation: only the owner can read their own profile; listing users is forbidden
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Personal Task Lists
+      match /lists/{listId} {
+        allow get: if isValidId(userId) && isValidId(listId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidId(listId) &&
+          isOwner(userId) &&
+          isValidTaskList(incoming(), listId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) &&
+          isValidId(listId) &&
+          isOwner(userId) &&
+          isValidTaskList(incoming(), listId) &&
+          incoming().id == existing().id &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Action: Rename or update list settings (pin/recurrence)
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['recurrence', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'recurrence', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'pinned', 'recurrence', 'updatedAt']) ||
+            // Action: Touch list timestamp on child task changes
+            incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt'])
+          );
+
+        allow delete: if isValidId(userId) && isValidId(listId) && isOwner(userId);
+
+        // Task Items inside a Personal List
+        match /items/{itemId} {
+          allow get: if isValidId(userId) && isValidId(listId) && isValidId(itemId) && isOwner(userId);
+          allow list: if isValidId(userId) && isValidId(listId) && isOwner(userId);
+
+          allow create: if isValidId(userId) &&
+            isValidId(listId) &&
+            isValidId(itemId) &&
+            isOwner(userId) &&
+            isValidTaskItem(incoming(), itemId) &&
+            incoming().createdAt == request.time &&
+            incoming().updatedAt == request.time &&
+            exists(/databases/$(database)/documents/users/$(userId)/lists/$(listId));
+
+          allow update: if isValidId(userId) &&
+            isValidId(listId) &&
+            isValidId(itemId) &&
+            isOwner(userId) &&
+            isValidTaskItem(incoming(), itemId) &&
+            incoming().id == existing().id &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().updatedAt == request.time &&
+            exists(/databases/$(database)/documents/users/$(userId)/lists/$(listId)) &&
+            (
+              // Action: Toggle completion status or reset checklist
+              incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+              // Action: Edit task text or metadata fields
+              incoming().diff(existing()).affectedKeys().hasOnly(['text', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'text', 'dueDate', 'priority', 'notes', 'color', 'updatedAt'
+              ]) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'dueDate', 'priority', 'notes', 'color', 'updatedAt'
+              ]) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['dueDate', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['priority', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly(['color', 'updatedAt']) ||
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'text', 'completed', 'dueDate', 'priority', 'notes', 'color', 'updatedAt'
+              ])
+            );
+
+          allow delete: if isValidId(userId) &&
+            isValidId(listId) &&
+            isValidId(itemId) &&
+            isOwner(userId);
+        }
+      }
+    }
+  }
+}

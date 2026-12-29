@@ -1,0 +1,6 @@
+{
+  "name": "TaskFlow",
+  "description": "Organize daily priorities, reusable packing checklists, color-coded tasks, and due-date reminders in a private TaskFlow workspace with .ics export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
