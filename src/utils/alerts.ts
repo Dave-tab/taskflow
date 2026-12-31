@@ -15,9 +15,14 @@ export interface ReminderAlertPrefs {
   repeatMode: ReminderRepeatMode;
 }
 
-const PREFS_KEY = 'taskflow_alert_prefs_v1';
-const ALERTED_KEY = 'taskflow_alerted_keys_v1';
-const SNOOZE_KEY = 'taskflow_snoozed_until_v1';
+const PREFS_KEY_BASE = 'taskflow_alert_prefs_v1';
+const ALERTED_KEY_BASE = 'taskflow_alerted_keys_v1';
+const SNOOZE_KEY_BASE = 'taskflow_snoozed_until_v1';
+
+function scopedKey(base: string, uid?: string | null): string | null {
+  const safeUid = uid?.trim();
+  return safeUid ? `${base}_${safeUid}` : null;
+}
 
 export const DEFAULT_ALERT_PREFS: ReminderAlertPrefs = {
   soundEnabled: true,
@@ -48,9 +53,11 @@ export const REPEAT_MODE_OPTIONS: { value: ReminderRepeatMode; label: string }[]
   { value: 'repeat3', label: 'Repeat 3 times' },
 ];
 
-export function loadAlertPrefs(): ReminderAlertPrefs {
+export function loadAlertPrefs(uid?: string | null): ReminderAlertPrefs {
+  const key = scopedKey(PREFS_KEY_BASE, uid);
+  if (!key) return DEFAULT_ALERT_PREFS;
   try {
-    const raw = window.localStorage.getItem(PREFS_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return DEFAULT_ALERT_PREFS;
     const parsed = JSON.parse(raw) as Partial<ReminderAlertPrefs>;
     const validLead: ReminderLeadMinutes[] = [0, 5, 15, 30];
@@ -85,17 +92,21 @@ export function loadAlertPrefs(): ReminderAlertPrefs {
   }
 }
 
-export function saveAlertPrefs(prefs: ReminderAlertPrefs): void {
+export function saveAlertPrefs(prefs: ReminderAlertPrefs, uid?: string | null): void {
+  const key = scopedKey(PREFS_KEY_BASE, uid);
+  if (!key) return;
   try {
-    window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    window.localStorage.setItem(key, JSON.stringify(prefs));
   } catch {
     // Ignore storage quota or privacy-mode failures
   }
 }
 
-export function loadAlertedKeys(): Set<string> {
+export function loadAlertedKeys(uid?: string | null): Set<string> {
+  const key = scopedKey(ALERTED_KEY_BASE, uid);
+  if (!key) return new Set();
   try {
-    const raw = window.localStorage.getItem(ALERTED_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return new Set();
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? new Set(parsed.filter((k) => typeof k === 'string')) : new Set();
@@ -104,28 +115,32 @@ export function loadAlertedKeys(): Set<string> {
   }
 }
 
-export function markAlertKeyTriggered(key: string): void {
+export function markAlertKeyTriggered(alertKey: string, uid?: string | null): void {
+  const key = scopedKey(ALERTED_KEY_BASE, uid);
+  if (!key) return;
   try {
-    const current = Array.from(loadAlertedKeys());
-    if (current.includes(key)) return;
-    current.push(key);
+    const current = Array.from(loadAlertedKeys(uid));
+    if (current.includes(alertKey)) return;
+    current.push(alertKey);
     const trimmed = current.slice(-200);
-    window.localStorage.setItem(ALERTED_KEY, JSON.stringify(trimmed));
+    window.localStorage.setItem(key, JSON.stringify(trimmed));
   } catch {
     // Ignore storage errors
   }
 }
 
-export function loadSnoozedMap(): Record<string, number> {
+export function loadSnoozedMap(uid?: string | null): Record<string, number> {
+  const key = scopedKey(SNOOZE_KEY_BASE, uid);
+  if (!key) return {};
   try {
-    const raw = window.localStorage.getItem(SNOOZE_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     const now = Date.now();
     const cleaned: Record<string, number> = {};
-    Object.entries(parsed).forEach(([key, val]) => {
+    Object.entries(parsed).forEach(([entryKey, val]) => {
       if (typeof val === 'number' && val > now) {
-        cleaned[key] = val;
+        cleaned[entryKey] = val;
       }
     });
     return cleaned;
@@ -134,24 +149,32 @@ export function loadSnoozedMap(): Record<string, number> {
   }
 }
 
-export function setTaskSnooze(alertKey: string, minutesFromNow: number): number {
+export function setTaskSnooze(
+  alertKey: string,
+  minutesFromNow: number,
+  uid?: string | null
+): number {
   const until = Date.now() + minutesFromNow * 60 * 1000;
+  const key = scopedKey(SNOOZE_KEY_BASE, uid);
+  if (!key) return until;
   try {
-    const current = loadSnoozedMap();
+    const current = loadSnoozedMap(uid);
     current[alertKey] = until;
-    window.localStorage.setItem(SNOOZE_KEY, JSON.stringify(current));
+    window.localStorage.setItem(key, JSON.stringify(current));
   } catch {
     // Ignore storage errors
   }
   return until;
 }
 
-export function clearTaskSnooze(alertKey: string): void {
+export function clearTaskSnooze(alertKey: string, uid?: string | null): void {
+  const key = scopedKey(SNOOZE_KEY_BASE, uid);
+  if (!key) return;
   try {
-    const current = loadSnoozedMap();
+    const current = loadSnoozedMap(uid);
     if (alertKey in current) {
       delete current[alertKey];
-      window.localStorage.setItem(SNOOZE_KEY, JSON.stringify(current));
+      window.localStorage.setItem(key, JSON.stringify(current));
     }
   } catch {
     // Ignore storage errors
@@ -376,8 +399,8 @@ async function playSynthesizedOnce(
   }
 }
 
-async function playCustomOnce(volume: number): Promise<boolean> {
-  const stored = await loadCustomSound();
+async function playCustomOnce(volume: number, uid?: string | null): Promise<boolean> {
+  const stored = await loadCustomSound(uid);
   if (!stored) return false;
 
   stopActiveSound();
@@ -441,6 +464,7 @@ export async function playReminderSound(options?: {
   tone?: ReminderSoundTone;
   volume?: number;
   repeatMode?: ReminderRepeatMode;
+  uid?: string | null;
 }): Promise<boolean> {
   const tone = options?.tone ?? 'chime';
   const volume = options?.volume ?? 0.75;
@@ -456,7 +480,7 @@ export async function playReminderSound(options?: {
 
     let ok = false;
     if (tone === 'custom') {
-      ok = await playCustomOnce(volume);
+      ok = await playCustomOnce(volume, options?.uid);
       if (!ok) {
         ok = await playSynthesizedOnce('chime', volume);
       }

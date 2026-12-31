@@ -21,6 +21,7 @@ export function useLists(enabled = true) {
 
   const [rawLists, setRawLists] = useState<TaskList[]>([]);
   const listsRef = useRef<TaskList[]>([]);
+  const countsRequestIdRef = useRef(0);
   const [countsByListId, setCountsByListId] = useState<Record<string, TaskCounts>>({});
   const [loading, setLoading] = useState(enabled);
   const [countsLoading, setCountsLoading] = useState(false);
@@ -39,6 +40,8 @@ export function useLists(enabled = true) {
 
   const refreshCounts = useCallback(
     async (targetUid: string, targetLists: TaskList[]) => {
+      const requestId = ++countsRequestIdRef.current;
+
       if (targetLists.length === 0) {
         setCountsByListId({});
         setCountsLoading(false);
@@ -53,11 +56,14 @@ export function useLists(enabled = true) {
             return [list.id, counts] as const;
           })
         );
+        if (requestId !== countsRequestIdRef.current) return;
         setCountsByListId(Object.fromEntries(entries));
       } catch {
         // Non-fatal: keep existing counts if a transient count query fails
       } finally {
-        setCountsLoading(false);
+        if (requestId === countsRequestIdRef.current) {
+          setCountsLoading(false);
+        }
       }
     },
     []

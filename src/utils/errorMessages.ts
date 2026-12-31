@@ -10,7 +10,7 @@ export function getAuthErrorMessage(error: unknown): string {
       case 'auth/invalid-email':
         return 'Please enter a valid email address.';
       case 'auth/email-already-in-use':
-        return 'An account with this email already exists.';
+        return 'Unable to create an account with this email. If you already have an account, please sign in.';
       case 'auth/weak-password':
         return 'Password is too weak. Please use at least 6 characters.';
       case 'auth/user-disabled':
@@ -43,7 +43,7 @@ export function getAuthErrorMessage(error: unknown): string {
       return 'Unable to reach the server. Please check your internet connection and try again.';
     }
     if (msg.includes('missing or insufficient permissions') || msg.includes('permission_denied')) {
-      return 'Your account authenticated, but Firestore security rules blocked profile access. Please ensure firestore.rules are published.';
+      return 'Your account authenticated, but Firestore blocked profile access. Check that firestore.rules are published and that App Check enforcement is not turned on for Firestore without a site key configured.';
     }
   }
 

@@ -70,7 +70,7 @@ export async function fetchScheduledTasksForUser(
       const path = `users/${uid}/lists/${list.id}/items`;
       try {
         const snap = await getDocs(
-          query(collection(db, 'users', uid, 'lists', list.id, 'items'), limit(250))
+          query(collection(db, 'users', uid, 'lists', list.id, 'items'), limit(500))
         );
         const entries: ScheduledTaskEntry[] = [];
         snap.docs.forEach((docSnap) => {

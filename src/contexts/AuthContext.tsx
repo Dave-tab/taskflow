@@ -77,12 +77,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const registeringRef = useRef(false);
+  const authRequestIdRef = useRef(0);
 
   useEffect(() => {
     let active = true;
 
     const unsubscribe = subscribeToAuthChanges((firebaseUser) => {
       if (!active) return;
+
+      // Wait until register() finishes creating the profile and starter lists
+      // so PublicRoute never redirects before displayName and profile exist.
+      if (registeringRef.current) {
+        return;
+      }
+
+      const requestId = ++authRequestIdRef.current;
 
       if (!firebaseUser) {
         setUser(null);
@@ -91,21 +100,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      setUser(firebaseUser);
-
-      // register() creates the profile directly with the user's chosen displayName
-      if (registeringRef.current) {
-        return;
-      }
-
       ensureUserProfile(firebaseUser)
         .then((fetchedProfile) => {
-          if (!active) return;
+          if (!active || requestId !== authRequestIdRef.current || registeringRef.current) return;
+          setUser(firebaseUser);
           setProfile(fetchedProfile);
           setAuthReady(true);
         })
         .catch(() => {
-          if (!active) return;
+          if (!active || requestId !== authRequestIdRef.current || registeringRef.current) return;
+          setUser(firebaseUser);
           setProfile(null);
           setAuthReady(true);
         });
@@ -123,6 +127,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       options?: RegisterOptions
     ): Promise<RegisterResult> => {
       registeringRef.current = true;
+      authRequestIdRef.current += 1;
       try {
         const result = await registerUser(credentials);
         let starterResult: RegisterResult = { createdListId: null, starterCount: 0 };
@@ -131,13 +136,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           starterResult = await seedStarterLists(result.user.uid, options);
         } catch {
-          // Account creation succeeded; keep registration flowing to /dashboard even if seeding fails
+          // Account and profile creation succeeded; keep registration flowing to /dashboard even if seeding fails
         }
 
         setUser(result.user);
         setProfile(result.profile);
         setAuthReady(true);
         return starterResult;
+      } catch (error) {
+        setUser(null);
+        setProfile(null);
+        setAuthReady(true);
+        throw error;
       } finally {
         registeringRef.current = false;
       }
@@ -146,6 +156,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const login = useCallback(async (credentials: LoginCredentials) => {
+    authRequestIdRef.current += 1;
     const result = await loginUser(credentials);
     setUser(result.user);
     setProfile(result.profile);
@@ -153,6 +164,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    authRequestIdRef.current += 1;
     await logoutUser();
     setUser(null);
     setProfile(null);

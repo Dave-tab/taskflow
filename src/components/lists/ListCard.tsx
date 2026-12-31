@@ -96,7 +96,7 @@ export function ListCard({
           <span aria-hidden="true" className="text-stone-300">
             ·
           </span>
-          <span className="text-stone-500">{formatRelativeOrDate(list.updatedAt)}</span>
+          <span className="text-stone-600">{formatRelativeOrDate(list.updatedAt)}</span>
         </div>
       </Link>
 
@@ -109,13 +109,13 @@ export function ListCard({
           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
         </Link>
         {totalCount > 0 && counts && (
-          <span className="text-xs font-mono-tabular text-stone-500">
+          <span className="text-xs font-mono-tabular text-stone-600">
             {counts.completed}/{counts.total} done
           </span>
         )}
       </div>
 
-      <div className="absolute top-3.5 right-3.5 flex items-center gap-0.5">
+      <div className="absolute top-2.5 right-2.5 sm:top-3.5 sm:right-3.5 flex items-center gap-0.5">
         <button
           type="button"
           onClick={() => onTogglePin(list)}
@@ -123,13 +123,13 @@ export function ListCard({
           aria-label={list.pinned ? `Unpin ${list.name}` : `Pin ${list.name}`}
           title={list.pinned ? 'Unpin list' : 'Pin list to top'}
           className={[
-            'h-8 w-8 inline-flex items-center justify-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 transition-colors cursor-pointer',
+            'h-10 w-10 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 transition-colors cursor-pointer',
             list.pinned
               ? 'text-blue-700 bg-blue-50 hover:bg-blue-100'
-              : 'text-stone-400 hover:text-stone-800 hover:bg-stone-100',
+              : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100',
           ].join(' ')}
         >
-          <Pin className="w-3.5 h-3.5" aria-hidden="true" />
+          <Pin className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
         </button>
 
         <div ref={menuRef} className="relative">
@@ -139,7 +139,7 @@ export function ListCard({
             aria-expanded={menuOpen}
             aria-haspopup="menu"
             aria-label={`Actions for ${list.name}`}
-            className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-stone-500 hover:text-stone-800 hover:bg-stone-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 transition-colors cursor-pointer"
+            className="h-10 w-10 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 transition-colors cursor-pointer"
           >
             <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
           </button>

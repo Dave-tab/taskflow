@@ -31,7 +31,8 @@ export function useTasks(listId: string | undefined) {
 
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [tasksLoading, setTasksLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [tasksError, setTasksError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authReady) return;
@@ -49,7 +50,8 @@ export function useTasks(listId: string | undefined) {
     setListLoading(true);
     setTasksLoading(true);
     setListNotFound(false);
-    setError(null);
+    setListError(null);
+    setTasksError(null);
 
     const unsubscribeList = subscribeToList(
       uid,
@@ -58,11 +60,12 @@ export function useTasks(listId: string | undefined) {
         if (!active) return;
         setList(nextList);
         setListNotFound(nextList === null);
+        setListError(null);
         setListLoading(false);
       },
       (err) => {
         if (!active) return;
-        setError(getFriendlyDatabaseError(err, 'Unable to load this list.'));
+        setListError(getFriendlyDatabaseError(err, 'Unable to load this list.'));
         setListLoading(false);
       }
     );
@@ -73,12 +76,12 @@ export function useTasks(listId: string | undefined) {
       (nextTasks) => {
         if (!active) return;
         setTasks(nextTasks);
+        setTasksError(null);
         setTasksLoading(false);
-        setError(null);
       },
       (err) => {
         if (!active) return;
-        setError(getFriendlyDatabaseError(err, 'Unable to load tasks for this list.'));
+        setTasksError(getFriendlyDatabaseError(err, 'Unable to load tasks for this list.'));
         setTasksLoading(false);
       }
     );
@@ -187,7 +190,7 @@ export function useTasks(listId: string | undefined) {
     counts,
     loading: listLoading || tasksLoading,
     listNotFound,
-    error,
+    error: listError || tasksError,
     renameList: handleRenameList,
     togglePin: handleTogglePin,
     duplicateList: handleDuplicateList,

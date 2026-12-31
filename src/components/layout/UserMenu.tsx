@@ -61,7 +61,7 @@ export function UserMenu() {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label="Account menu"
-        className="inline-flex items-center justify-center sm:justify-start gap-2 rounded-lg border border-stone-200 bg-white h-9 w-9 sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 text-sm font-medium text-stone-800 hover:bg-stone-50 hover:border-stone-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 transition-colors cursor-pointer sm:max-w-[200px] shrink-0"
+        className="inline-flex items-center justify-center sm:justify-start gap-2 rounded-lg border border-stone-200 bg-white h-11 w-11 sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 text-sm font-medium text-stone-800 hover:bg-stone-50 hover:border-stone-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 transition-colors cursor-pointer sm:max-w-[200px] shrink-0"
       >
         <span className="flex h-6 w-6 items-center justify-center rounded-md sm:bg-stone-100 text-stone-700 shrink-0">
           <User className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />

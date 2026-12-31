@@ -33,15 +33,29 @@ export function useUpcomingTasks(options?: UseUpcomingTasksOptions) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hasLoadedRef = useRef(false);
+  const requestIdRef = useRef(0);
   const prevUidRef = useRef<string | null>(uid);
+  const listsRef = useRef(lists);
+  listsRef.current = lists;
 
   if (prevUidRef.current !== uid) {
     prevUidRef.current = uid;
     hasLoadedRef.current = false;
+    requestIdRef.current += 1;
   }
+
+  const listsSignature = useMemo(
+    () =>
+      lists
+        .map((list) => `${list.id}:${list.name}:${list.updatedAt?.toMillis?.() ?? 0}`)
+        .join('|'),
+    [lists]
+  );
 
   const loadScheduled = useCallback(
     async (showSpinner = false) => {
+      const requestId = ++requestIdRef.current;
+
       if (!uid) {
         setEntries([]);
         setLoading(false);
@@ -59,17 +73,21 @@ export function useUpcomingTasks(options?: UseUpcomingTasksOptions) {
       }
       setError(null);
       try {
-        const next = await fetchScheduledTasksForUser(uid, lists);
+        const next = await fetchScheduledTasksForUser(uid, listsRef.current);
+        if (requestId !== requestIdRef.current) return;
         setEntries(next);
         hasLoadedRef.current = true;
       } catch (err) {
+        if (requestId !== requestIdRef.current) return;
         setError(getFriendlyDatabaseError(err, 'Unable to load upcoming tasks right now.'));
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (requestId === requestIdRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
-    [uid, lists, listsLoading]
+    [uid, listsLoading, listsSignature]
   );
 
   useEffect(() => {

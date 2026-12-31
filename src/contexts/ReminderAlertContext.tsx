@@ -84,7 +84,7 @@ export function ReminderAlertProvider({ children }: { children: React.ReactNode 
   const { showToast } = useToast();
   const uid = user?.uid ?? null;
 
-  const [prefs, setPrefs] = useState<ReminderAlertPrefs>(() => loadAlertPrefs());
+  const [prefs, setPrefs] = useState<ReminderAlertPrefs>(() => loadAlertPrefs(uid));
   const [permission, setPermission] = useState<BrowserNotificationPermission>(() =>
     getNotificationPermission()
   );
@@ -95,8 +95,21 @@ export function ReminderAlertProvider({ children }: { children: React.ReactNode 
   const scheduledRef = useRef<ScheduledTaskEntry[]>([]);
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
+  const uidRef = useRef<string | null>(uid);
+  uidRef.current = uid;
 
   const snoozeDueRef = useRef<Record<string, { item: ActiveAlertItem; until: number }>>({});
+
+  // Clear previous user's banners/audio/snoozes and load the signed-in user's own alert preferences
+  useEffect(() => {
+    stopActiveSound();
+    snoozeDueRef.current = {};
+    scheduledRef.current = [];
+    setActiveAlerts([]);
+    setScheduledCount(0);
+    setSettingsOpen(false);
+    setPrefs(loadAlertPrefs(uid));
+  }, [uid]);
 
   // Unlock Web Audio cleanly on the first user gesture so due chimes are allowed
   useEffect(() => {
@@ -111,7 +124,7 @@ export function ReminderAlertProvider({ children }: { children: React.ReactNode 
 
   const updatePrefs = useCallback((next: ReminderAlertPrefs) => {
     setPrefs(next);
-    saveAlertPrefs(next);
+    saveAlertPrefs(next, uidRef.current);
   }, []);
 
   const setSoundEnabled = useCallback(
@@ -156,7 +169,7 @@ export function ReminderAlertProvider({ children }: { children: React.ReactNode 
   const uploadCustomSound = useCallback(
     async (file: File) => {
       unlockAlertAudio();
-      const stored = await saveCustomSound(file);
+      const stored = await saveCustomSound(file, uidRef.current);
       updatePrefs({
         ...prefsRef.current,
         soundEnabled: true,
@@ -168,6 +181,7 @@ export function ReminderAlertProvider({ children }: { children: React.ReactNode 
         tone: 'custom',
         volume: prefsRef.current.volume,
         repeatMode: 'once',
+        uid: uidRef.current,
       });
     },
     [updatePrefs, showToast]
@@ -175,7 +189,7 @@ export function ReminderAlertProvider({ children }: { children: React.ReactNode 
 
   const removeCustomSound = useCallback(async () => {
     stopActiveSound();
-    await deleteCustomSound();
+    await deleteCustomSound(uidRef.current);
     const current = prefsRef.current;
     updatePrefs({
       ...current,
@@ -232,24 +246,27 @@ export function ReminderAlertProvider({ children }: { children: React.ReactNode 
         tone: current.soundTone,
         volume: current.volume,
         repeatMode: forceOnce ? 'once' : current.repeatMode,
+        uid: uidRef.current,
       });
     },
     []
   );
 
   const checkDueTasks = useCallback(() => {
+    const currentUid = uidRef.current;
+    if (!currentUid) return;
     const currentPrefs = prefsRef.current;
     if (!currentPrefs.soundEnabled && !currentPrefs.notificationsEnabled) return;
 
     const now = Date.now();
-    const alertedKeys = loadAlertedKeys();
-    const snoozedMap = loadSnoozedMap();
+    const alertedKeys = loadAlertedKeys(currentUid);
+    const snoozedMap = loadSnoozedMap(currentUid);
     const newAlerts: ActiveAlertItem[] = [];
 
     // Re-fire any snoozed reminder whose snooze just expired
     Object.entries(snoozeDueRef.current).forEach(([key, entry]) => {
       if (now >= entry.until && now <= entry.until + ALERT_WINDOW_MS) {
-        clearTaskSnooze(key);
+        clearTaskSnooze(key, currentUid);
         delete snoozeDueRef.current[key];
         newAlerts.push(entry.item);
       } else if (now > entry.until + ALERT_WINDOW_MS) {
@@ -269,7 +286,7 @@ export function ReminderAlertProvider({ children }: { children: React.ReactNode 
       if (snoozedMap[alertKey] && snoozedMap[alertKey] > now) return;
 
       if (now >= triggerMs && now <= triggerMs + ALERT_WINDOW_MS) {
-        markAlertKeyTriggered(alertKey);
+        markAlertKeyTriggered(alertKey, currentUid);
         newAlerts.push({
           alertKey,
           listId: entry.listId,
@@ -421,7 +438,7 @@ export function ReminderAlertProvider({ children }: { children: React.ReactNode 
       setActiveAlerts((prev) => {
         const target = prev.find((item) => item.alertKey === alertKey);
         if (target && !target.isTest) {
-          const until = setTaskSnooze(alertKey, minutes);
+          const until = setTaskSnooze(alertKey, minutes, uidRef.current);
           snoozeDueRef.current[alertKey] = { item: target, until };
         }
         return prev.filter((item) => item.alertKey !== alertKey);

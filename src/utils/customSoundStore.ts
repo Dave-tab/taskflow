@@ -9,7 +9,12 @@ export interface StoredCustomSound {
 const DB_NAME = 'taskflow_media_v1';
 const DB_VERSION = 1;
 const STORE_NAME = 'custom_sounds';
-const SOUND_KEY = 'reminder_alarm';
+const SOUND_KEY_PREFIX = 'reminder_alarm_';
+
+function getSoundKey(uid?: string | null): string {
+  const safeUid = uid?.trim();
+  return safeUid ? `${SOUND_KEY_PREFIX}${safeUid}` : `${SOUND_KEY_PREFIX}default`;
+}
 
 export const CUSTOM_SOUND_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 export const CUSTOM_SOUND_ACCEPT = 'audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/x-m4a,audio/webm,.mp3,.wav,.ogg,.m4a,.webm';
@@ -51,7 +56,7 @@ export function validateCustomSoundFile(file: File): string | null {
   return null;
 }
 
-export async function saveCustomSound(file: File): Promise<StoredCustomSound> {
+export async function saveCustomSound(file: File, uid?: string | null): Promise<StoredCustomSound> {
   const error = validateCustomSoundFile(file);
   if (error) {
     throw new Error(error);
@@ -68,7 +73,7 @@ export async function saveCustomSound(file: File): Promise<StoredCustomSound> {
   const db = await openSoundDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).put(record, SOUND_KEY);
+    tx.objectStore(STORE_NAME).put(record, getSoundKey(uid));
     tx.oncomplete = () => {
       db.close();
       resolve(record);
@@ -80,12 +85,12 @@ export async function saveCustomSound(file: File): Promise<StoredCustomSound> {
   });
 }
 
-export async function loadCustomSound(): Promise<StoredCustomSound | null> {
+export async function loadCustomSound(uid?: string | null): Promise<StoredCustomSound | null> {
   try {
     const db = await openSoundDb();
     return await new Promise((resolve) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
-      const request = tx.objectStore(STORE_NAME).get(SOUND_KEY);
+      const request = tx.objectStore(STORE_NAME).get(getSoundKey(uid));
       request.onsuccess = () => {
         db.close();
         const result = request.result as StoredCustomSound | undefined;
@@ -101,12 +106,12 @@ export async function loadCustomSound(): Promise<StoredCustomSound | null> {
   }
 }
 
-export async function deleteCustomSound(): Promise<void> {
+export async function deleteCustomSound(uid?: string | null): Promise<void> {
   try {
     const db = await openSoundDb();
     await new Promise<void>((resolve) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).delete(SOUND_KEY);
+      tx.objectStore(STORE_NAME).delete(getSoundKey(uid));
       tx.oncomplete = () => {
         db.close();
         resolve();

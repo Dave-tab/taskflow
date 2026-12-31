@@ -1,31 +1,32 @@
 # TaskFlow
 
-A clean, private personal task management application that lets authenticated users organize daily responsibilities into separate lists and track progress across devices.
+A clean, private personal task and checklist Progressive Web App (PWA) for organizing daily priorities, reusable packing lists, color-coded tasks, and due-date reminders across devices.
+
+- **Live URL**: https://taskflow-4504.ai.studio
+- **Hosting**: AI Studio app hosting (Firebase Hosting rules & security headers are also configured in `firebase.json`)
+- **Firebase Project**: `taskflow-aece5` (Standard `(default)` Firestore database)
 
 ---
 
-## Product Overview
+## Features
 
-TaskFlow focuses on simplicity, reliability, and strict per-user data isolation. First-time visitors can register an account, create dedicated personal lists, add and edit tasks, mark items complete or reopen them, and pick up from any browser or mobile device without losing state.
-
-### Features
-
-- **Email & Password Authentication**: User registration, sign-in, persistent browser sessions (`browserLocalPersistence`), and secure logout via Firebase Authentication.
-- **Route Protection**: Authenticated routes (`/dashboard`, `/lists/:listId`) wait for Firebase Auth initialization before rendering or redirecting, and public auth routes (`/`, `/login`, `/register`) redirect signed-in users to their dashboard.
-- **Personal List Management**: Create, view, rename, and delete personal lists with real-time Firestore synchronization and live open-task counts (`Open = Total - Completed`).
-- **Cascade List Deletion**: Deleting a list atomically deletes all nested task documents inside `items` in batches so no orphaned documents remain.
-- **Task Management**: Add tasks, edit task descriptions inline, toggle completion status with one click/tap, filter by All / Open / Completed, and delete individual tasks.
-- **Responsive & Accessible UI**: Keyboard-navigable dialogs, semantic form labels, inline validation errors, loading skeletons, empty states, and non-blocking toast notifications across desktop and mobile viewports.
+- **Email & Password Authentication**: Registration, sign-in, persistent browser sessions (`browserLocalPersistence` with fallbacks), and sign-out via Firebase Authentication. Registration waits for profile and starter-list creation before redirecting to `/dashboard`, and signs out cleanly if profile creation fails.
+- **Protected Routing**: Private routes (`/dashboard`, `/upcoming`, `/lists/:listId`) wait for Firebase Auth initialization before rendering or redirecting.
+- **Personal List Management**: Create, rename, pin, duplicate (as a fresh unchecked copy), reset completed items in one tap, and delete lists (batch-deleting nested items before deleting the list).
+- **Rich Task Management**: Add and edit tasks inline with due dates/times, priority (`low` / `medium` / `high`), color coding, quick notes, completion toggles, and `All` / `Open` / `Completed` filters.
+- **Upcoming Schedule & `.ics` Export**: Grouped `Overdue`, `Today`, `Upcoming`, and `Completed` views plus standard `.ics` export for single tasks, single lists, or your full open schedule.
+- **Live Due-Date Alerts**: Per-user reminder settings (lead time, built-in Web Audio tones, optional custom audio uploads up to 5 MB stored privately in IndexedDB, volume, repeat mode, snooze, and Service Worker notifications) isolated per user account in the browser and cleared immediately on logout.
+- **Installable PWA**: Web App Manifest and Workbox caching via `vite-plugin-pwa`, responsive mobile headers, keyboard focus trapping in modals, and accessible labels.
 
 ---
 
 ## Technology Stack
 
-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, React Router v7, Lucide React
+- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, React Router v7, Lucide React, `vite-plugin-pwa`
 - **Authentication**: Firebase Authentication (Email/Password)
-- **Database**: Cloud Firestore (real-time listeners + `getCountFromServer` + batched writes)
-- **Security**: Firestore Security Rules (`firestore.rules`) validated with `@firebase/eslint-plugin-security-rules`
-- **Hosting / Deployment**: Firebase Hosting (configured in `firebase.json` with SPA rewrites) or AI Studio Cloud Run hosting
+- **Database**: Cloud Firestore (real-time listeners, `getCountFromServer`, batched writes)
+- **Security**: Firestore Security Rules (`firestore.rules`) linted with `@firebase/eslint-plugin-security-rules`
+- **Runtime & Package Manager**: Node.js `>=20`, Bun (`bun.lock`)
 
 ---
 
@@ -34,131 +35,133 @@ TaskFlow focuses on simplicity, reliability, and strict per-user data isolation.
 ```text
 src/
   components/
-    common/        # Button, Input, PasswordInput, Modal, ConfirmationDialog, EmptyState, SkeletonLoader, ToastNotification, ErrorBoundary
+    common/        # Button, Input, PasswordInput, Modal (focus trap), ConfirmationDialog, EmptyState, SkeletonLoader, ToastNotification, ErrorBoundary, PWAInstallButton
+    landing/       # InteractivePreview
     layout/        # PublicHeader, AppLayout, UserMenu
     lists/         # ListCard, CreateListModal, RenameListModal
     tasks/         # AddTaskForm, TaskItem
-  contexts/        # AuthContext, ToastContext
-  hooks/           # useAuth, useLists, useTasks, useToast
-  pages/           # LandingPage, LoginPage, RegisterPage, DashboardPage, ListDetailPage, NotFoundPage
+    upcoming/      # AddReminderModal, ActiveReminderBanner, ReminderSettingsModal
+  contexts/        # AuthContext, ReminderAlertContext, ToastContext
+  data/            # listTemplates
+  hooks/           # useAuth, useLists, useTasks, useUpcomingTasks, usePageSeo, useToast
+  pages/           # LandingPage, LoginPage, RegisterPage, DashboardPage, UpcomingPage, ListDetailPage, NotFoundPage
   routes/          # ProtectedRoute, PublicRoute
   services/        # firebase, firestoreError, authService, listService, taskService
   types/           # auth, list, task
-  utils/           # validation, errorMessages, date
+  utils/           # alerts, calendar, customSoundStore, date, errorMessages, taskStyles, validation
 ```
 
 ---
 
 ## Database Structure
 
-TaskFlow stores all user data hierarchically under the authenticated user's UID in Cloud Firestore:
+All user data is stored hierarchically under the authenticated user's UID in Cloud Firestore:
 
 - **`users/{userId}`** (`UserProfile`)
-  - `uid`: `string`
-  - `email`: `string`
-  - `displayName`: `string`
-  - `createdAt`: `timestamp`
+  - `uid`: `string` (matches `request.auth.uid`)
+  - `email`: `string` (matches auth token email when present)
+  - `displayName`: `string` (1–80 chars, trimmed non-empty)
+  - `createdAt`: `timestamp` (immutable server timestamp)
 - **`users/{userId}/lists/{listId}`** (`TaskList`)
   - `id`: `string`
-  - `name`: `string` (1–100 characters, trimmed non-empty)
-  - `createdAt`: `timestamp`
-  - `updatedAt`: `timestamp`
+  - `name`: `string` (1–100 chars, trimmed non-empty)
+  - `pinned`: `boolean` (optional)
+  - `recurrence`: `'none' | 'daily' | 'weekly'` (optional)
+  - `createdAt`: `timestamp` (immutable server timestamp)
+  - `updatedAt`: `timestamp` (server timestamp)
 - **`users/{userId}/lists/{listId}/items/{itemId}`** (`TaskItem`)
   - `id`: `string`
-  - `text`: `string` (1–500 characters, trimmed non-empty)
+  - `text`: `string` (1–500 chars, trimmed non-empty)
   - `completed`: `boolean`
-  - `createdAt`: `timestamp`
-  - `updatedAt`: `timestamp`
+  - `dueDate`: `string | null` (`YYYY-MM-DD` or `YYYY-MM-DDTHH:mm`, optional)
+  - `priority`: `'low' | 'medium' | 'high'` (optional)
+  - `notes`: `string` (0–500 chars, optional)
+  - `color`: `'default' | 'blue' | 'emerald' | 'amber' | 'rose' | 'violet' | 'slate'` (optional)
+  - `createdAt`: `timestamp` (immutable server timestamp)
+  - `updatedAt`: `timestamp` (server timestamp)
 
 Passwords are never stored in Firestore; Firebase Authentication manages credentials exclusively.
 
 ---
 
-## Authentication Implementation
+## Security Model
 
-- **Registration (`registerUser`)**: Creates a Firebase Auth account via `createUserWithEmailAndPassword`, updates the Auth display name, and writes `users/{uid}` with `serverTimestamp()`.
-- **Login (`loginUser`)**: Authenticates via `signInWithEmailAndPassword` and fetches the existing profile document without creating duplicates.
-- **Session Persistence**: Configured with `browserLocalPersistence` and monitored via `onAuthStateChanged` inside `AuthContext`.
-
----
-
-## Security Approach
-
-Access control is enforced on the server via `firestore.rules` (not merely in client UI code):
-
-- **Default Deny**: Unmatched paths are explicitly denied (`allow read, write: if false`).
-- **Strict Ownership Isolation**: Every read and write under `/users/{userId}` requires `request.auth != null && request.auth.uid == userId`.
-- **PII Protection**: Listing `/users` is forbidden (`allow list: if false`), and reading `/users/{userId}` is restricted solely to the owning user.
-- **Schema & Type Validation**: Helper functions (`isValidUserProfile`, `isValidTaskList`, `isValidTaskItem`) enforce exact key allowlists (`hasAll` / `hasOnly`), data types, trimmed non-empty text, max string lengths, immutable `uid`/`id`/`createdAt`, and server timestamps (`request.time`).
-- **Referential Integrity**: Task items cannot be created or updated unless their parent list exists.
+- **Default Deny**: Unmatched Firestore paths are denied (`allow read, write: if false`).
+- **Strict Ownership Isolation**: All reads and writes under `/users/{userId}` require `request.auth != null && request.auth.uid == userId`.
+- **PII Protection**: Listing `/users` is forbidden; profile emails must match `request.auth.token.email` when present.
+- **Schema & Referential Integrity**: Rules enforce exact field allowlists, data types, trimmed non-empty text, max lengths, immutable `uid`/`id`/`createdAt`, server timestamps (`request.time`), and require the parent list to exist on task item reads and writes.
+- **Environment-Only Firebase Config**: `src/services/firebase.ts` reads configuration strictly from `VITE_FIREBASE_*` environment variables with startup validation (no hardcoded fallback config).
+- **Per-User Browser Storage**: Alert preferences, triggered reminder keys, snooze state (`localStorage`), and custom alarm sounds (IndexedDB) are namespaced by user UID and cleared from active UI state on logout.
+- **HTTP Security Headers**: `firebase.json` configures `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and `Content-Security-Policy` for Firebase Hosting deployments.
 
 ---
 
-## Environment Variable Setup
+## Local Setup
 
-See `.env.example` for documented environment variables:
+1. Ensure **Node.js `>=20`** and **Bun** are installed.
+2. Copy `.env.example` to `.env.local` and fill in your Firebase web app config:
+   ```env
+   VITE_FIREBASE_API_KEY=your_firebase_api_key
+   VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
+   VITE_FIREBASE_PROJECT_ID=your_project_id
+   VITE_FIREBASE_STORAGE_BUCKET=your_project.firebasestorage.app
+   VITE_FIREBASE_MESSAGING_SENDER_ID=your_messaging_sender_id
+   VITE_FIREBASE_APP_ID=your_firebase_app_id
+   VITE_FIREBASE_MEASUREMENT_ID=
+   VITE_FIREBASE_FIRESTORE_DATABASE_ID=
+   ```
+   Leave `VITE_FIREBASE_FIRESTORE_DATABASE_ID` blank for the Standard `(default)` Firestore database. Never commit `.env.local` or service-account keys.
+3. Install dependencies and start the dev server:
+   ```bash
+   bun install
+   bun run dev
+   ```
+   The dev server runs on `http://localhost:3000`.
 
-```env
-APP_URL="MY_APP_URL"
-VITE_FIREBASE_API_KEY="MY_FIREBASE_API_KEY"
-VITE_FIREBASE_AUTH_DOMAIN="MY_FIREBASE_AUTH_DOMAIN"
-VITE_FIREBASE_PROJECT_ID="MY_FIREBASE_PROJECT_ID"
-VITE_FIREBASE_STORAGE_BUCKET="MY_FIREBASE_STORAGE_BUCKET"
-VITE_FIREBASE_MESSAGING_SENDER_ID="MY_FIREBASE_MESSAGING_SENDER_ID"
-VITE_FIREBASE_APP_ID="MY_FIREBASE_APP_ID"
-VITE_FIREBASE_FIRESTORE_DATABASE_ID="MY_FIRESTORE_DATABASE_ID"
-```
-
-TaskFlow is configured for Firebase project `taskflow-aece5` using the **Standard edition `(default)`** Cloud Firestore database (with `VITE_FIREBASE_*` environment variable overrides supported in `src/services/firebase.ts`). Never commit private `.env` files or server secrets to Git.
-
----
-
-## Firebase Project Configuration
-
-1. Open the [Firebase Console](https://console.firebase.google.com/) for your project (`taskflow-aece5`).
-2. Navigate to **Authentication -> Sign-in method** and ensure the **Email/Password** provider is **Enabled**.
-3. Under **Firestore Database**, confirm the **Standard edition `(default)`** database is created.
-4. Under **Authentication -> Settings -> Authorized domains**, verify your preview and production domains are listed.
-5. Publish `firestore.rules` to your Firestore database (via **Firestore Database -> Rules** or `firebase deploy --only firestore:rules`).
-
----
-
-## Local Installation & Development Commands
+### Common Commands
 
 ```bash
-# Install dependencies
-npm install
-
-# Start the development server (port 3000)
-npm run dev
-
-# Type-check with TypeScript
-npm run lint
-
-# Lint Firestore security rules
-npx eslint firestore.rules
-
-# Build for production
-npm run build
+bun run dev         # Start development server (port 3000)
+bun run lint        # Type-check with TypeScript (tsc --noEmit)
+bun run lint:rules  # Lint firestore.rules with Firebase security rules plugin
+bun run build       # Build production bundle into dist/
+bun run clean       # Remove dist/ (cross-platform Node command)
 ```
 
 ---
 
-## Production Build & Deployment Instructions
+## Firebase Console Setup Checklist
 
-1. Build the production bundle:
-   ```bash
-   npm run build
-   ```
-2. Deploy Firestore security rules and static SPA hosting via Firebase CLI:
-   ```bash
-   firebase deploy --only firestore:rules,hosting
-   ```
-   `firebase.json` is preconfigured with `"rewrites": [{ "source": "**", "destination": "/index.html" }]` so refreshing protected routes (`/dashboard`, `/lists/:listId`) resolves cleanly on HTTPS hosting.
+1. Enable **Authentication -> Sign-in method -> Email/Password**.
+2. Confirm the **Standard `(default)`** Firestore database exists and publish `firestore.rules`.
+3. Add `taskflow-4504.ai.studio` (and your hosting domain) to **Authentication -> Settings -> Authorized domains**.
+4. Recommended hardening: enable **Email Enumeration Protection**, enable **Firebase App Check** for Auth & Firestore, and restrict the Firebase Web API key by HTTP referrer in Google Cloud Console.
+
+---
+
+## Deployment
+
+```bash
+bun run build
+firebase deploy --only firestore:rules,hosting
+```
+
+`firebase.json` includes SPA rewrites (`** -> /index.html`) and security headers for HTTPS hosting.
+
+---
+
+## Test Account (Review / Judges)
+
+> Create a dedicated demo account in Firebase Auth with at least one list containing both open and completed tasks, then replace these placeholders before submission:
+>
+> - Email: `reviewer12@gmail.com`
+> - Password: `Password@123`
 
 ---
 
 ## Known Limitations
 
-- **Email/Password Provider Activation**: Firebase Authentication's Email/Password sign-in provider must be enabled once in the Firebase Console (**Authentication -> Sign-in method -> Email/Password**) before new user registration and email login will succeed.
-- **Rules Unit Tests**: `firestore.rules.test.ts` documents the 12 adversarial test cases for the Firebase Local Emulator Suite; executing it locally requires Java + Firebase Emulator (`firebase emulators:start --only firestore`).
+- **Closed-App Alarm Timing**: Browsers cannot run exact-time custom sound alarms when the app is completely closed without a backend push server; users can export dated tasks/schedules as `.ics` files for native lock-screen alarms in Google, Apple, or Outlook Calendar.
+- **Query Caps**: The real-time list view loads up to 100 lists and up to 500 items per list (`getCountFromServer` reports exact totals on dashboard cards).
+- **Rules Test Suite**: `firestore.rules.test.ts` documents 12 adversarial test cases for the Firebase Local Emulator Suite; running automated emulator tests requires Java and `@firebase/rules-unit-testing`.
+- **Profile Deletion**: Deleting a `/users/{userId}` document directly in Firestore does not automatically cascade-delete nested subcollections without a Cloud Function or client cleanup script.

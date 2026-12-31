@@ -1,4 +1,4 @@
-import React, { forwardRef, useState } from 'react';
+import React, { forwardRef, useEffect, useState } from 'react';
 import { AlertCircle, ChevronDown, ChevronUp, Plus, SlidersHorizontal, X } from 'lucide-react';
 import type { TaskColor, TaskDraftMeta, TaskPriority } from '../../types/task';
 import { getFriendlyDatabaseError } from '../../utils/errorMessages';
@@ -26,6 +26,16 @@ export const AddTaskForm = forwardRef<HTMLInputElement, AddTaskFormProps>(
     const [notes, setNotes] = useState('');
     const [error, setError] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
+    const [showShortcutHint, setShowShortcutHint] = useState(false);
+
+    useEffect(() => {
+      if (typeof window === 'undefined' || !window.matchMedia) return;
+      const mq = window.matchMedia('(min-width: 640px) and (pointer: fine)');
+      const update = () => setShowShortcutHint(mq.matches);
+      update();
+      mq.addEventListener('change', update);
+      return () => mq.removeEventListener('change', update);
+    }, []);
 
     const hasCustomOptions =
       color !== 'default' || Boolean(dueDate) || priority !== 'low' || Boolean(notes.trim());
@@ -115,7 +125,7 @@ export const AddTaskForm = forwardRef<HTMLInputElement, AddTaskFormProps>(
                 setText(e.target.value);
                 if (error) setError(null);
               }}
-              placeholder="Add a new task... (press n to focus)"
+              placeholder={showShortcutHint ? 'Add a new task... (press n to focus)' : 'Add a new task...'}
               maxLength={VALIDATION_LIMITS.TASK_TEXT_MAX_LENGTH}
               disabled={submitting}
               aria-invalid={error ? true : undefined}

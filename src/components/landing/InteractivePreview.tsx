@@ -680,12 +680,12 @@ export function InteractivePreview() {
                                   className={[
                                     'font-mono-tabular',
                                     task.completed
-                                      ? 'text-stone-400'
+                                      ? 'text-stone-600'
                                       : task.dueBucket === 'overdue'
                                         ? 'text-red-700 font-medium'
                                         : task.dueBucket === 'today'
                                           ? 'text-blue-700 font-medium'
-                                          : 'text-stone-500',
+                                          : 'text-stone-600',
                                   ].join(' ')}
                                 >
                                   {task.dueLabel}
@@ -734,7 +734,7 @@ export function InteractivePreview() {
                           type="button"
                           onClick={() => deleteTask(activeList.id, task.id)}
                           aria-label={`Remove "${task.text}"`}
-                          className="h-7 w-7 inline-flex items-center justify-center rounded-md text-stone-400 hover:text-red-700 hover:bg-red-50/80 transition-colors cursor-pointer shrink-0"
+                          className="h-9 w-9 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded-md text-stone-600 hover:text-red-700 hover:bg-red-50/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-700 transition-colors cursor-pointer shrink-0"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
@@ -754,10 +754,10 @@ export function InteractivePreview() {
                       onClick={() => setFilter(key)}
                       aria-pressed={filter === key}
                       className={[
-                        'px-2.5 py-1 text-xs font-medium rounded-md capitalize transition-colors cursor-pointer whitespace-nowrap',
+                        'px-2.5 py-1 text-xs font-medium rounded-md capitalize transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700',
                         filter === key
                           ? 'bg-white text-stone-900 border border-stone-200'
-                          : 'text-stone-500 hover:text-stone-900 border border-transparent',
+                          : 'text-stone-600 hover:text-stone-900 border border-transparent',
                       ].join(' ')}
                     >
                       {key}

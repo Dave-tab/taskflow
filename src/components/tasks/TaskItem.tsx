@@ -212,19 +212,25 @@ export function TaskItem({
         onClick={handleToggle}
         disabled={toggling || deleting || editing}
         className={[
-          'mt-0.5 flex h-6 w-6 sm:h-5 sm:w-5 shrink-0 items-center justify-center rounded-md border transition-colors duration-150',
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-1',
+          '-m-2 p-2 sm:-m-1 sm:p-1 flex h-11 w-11 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-lg',
+          'focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700',
           'disabled:opacity-60 cursor-pointer',
-          task.completed
-            ? 'bg-emerald-700 border-emerald-700 text-white'
-            : 'bg-white border-stone-300 hover:border-blue-700 text-transparent',
         ].join(' ')}
       >
-        {toggling ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin text-current" aria-hidden="true" />
-        ) : (
-          <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
-        )}
+        <span
+          className={[
+            'flex h-5 w-5 items-center justify-center rounded-md border transition-colors duration-150',
+            task.completed
+              ? 'bg-emerald-700 border-emerald-700 text-white'
+              : 'bg-white border-stone-400 hover:border-blue-700 text-transparent',
+          ].join(' ')}
+        >
+          {toggling ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-current" aria-hidden="true" />
+          ) : (
+            <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
+          )}
+        </span>
       </button>
 
       <div className="flex-1 min-w-0">
@@ -248,7 +254,7 @@ export function TaskItem({
                 }}
                 maxLength={VALIDATION_LIMITS.TASK_TEXT_MAX_LENGTH}
                 disabled={savingEdit}
-                className="block w-full h-9 rounded-lg border border-blue-700 bg-white px-3 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                className="block w-full h-10 rounded-lg border border-blue-700 bg-white px-3 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
               />
             </div>
 
@@ -520,16 +526,16 @@ export function TaskItem({
               )}
             </div>
 
-            <div className="flex items-center gap-0.5 shrink-0">
+            <div className="flex items-center gap-0.5 shrink-0 -mr-1">
               {task.dueDate && (
                 <button
                   type="button"
                   onClick={handleExportIcs}
                   title="Export to calendar (.ics)"
                   aria-label={`Export "${task.text}" to calendar`}
-                  className="h-9 w-9 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded-lg text-stone-500 hover:text-blue-700 hover:bg-blue-50/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 transition-colors cursor-pointer"
+                  className="h-10 w-10 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded-lg text-stone-600 hover:text-blue-700 hover:bg-blue-50/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 transition-colors cursor-pointer"
                 >
-                  <CalendarPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <CalendarPlus className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
                 </button>
               )}
               <button
@@ -537,21 +543,21 @@ export function TaskItem({
                 onClick={() => setEditing(true)}
                 disabled={deleting || toggling}
                 aria-label={`Edit "${task.text}"`}
-                className="h-9 w-9 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded-lg text-stone-500 hover:text-stone-900 hover:bg-stone-100/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 transition-colors cursor-pointer"
+                className="h-10 w-10 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded-lg text-stone-600 hover:text-stone-900 hover:bg-stone-100/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 transition-colors cursor-pointer"
               >
-                <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                <Pencil className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={handleDelete}
                 disabled={deleting || toggling}
                 aria-label={`Delete "${task.text}"`}
-                className="h-9 w-9 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded-lg text-stone-500 hover:text-red-700 hover:bg-red-50/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-700 transition-colors cursor-pointer"
+                className="h-10 w-10 sm:h-8 sm:w-8 inline-flex items-center justify-center rounded-lg text-stone-600 hover:text-red-700 hover:bg-red-50/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-700 transition-colors cursor-pointer"
               >
                 {deleting ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  <Loader2 className="w-4 h-4 sm:w-3.5 sm:h-3.5 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
                 )}
               </button>
             </div>

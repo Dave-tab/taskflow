@@ -15,14 +15,30 @@ import {
 } from 'firebase/firestore';
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyCAe3NreZRRBuc8tXBlxajFAeBTnT8veBI',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'taskflow-aece5.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'taskflow-aece5',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'taskflow-aece5.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '713110832000',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:713110832000:web:9903364d38694b530d7765',
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || 'G-K99MRYDZZ1',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || undefined,
 };
+
+const requiredEnvKeys = [
+  ['VITE_FIREBASE_API_KEY', firebaseConfig.apiKey],
+  ['VITE_FIREBASE_AUTH_DOMAIN', firebaseConfig.authDomain],
+  ['VITE_FIREBASE_PROJECT_ID', firebaseConfig.projectId],
+  ['VITE_FIREBASE_STORAGE_BUCKET', firebaseConfig.storageBucket],
+  ['VITE_FIREBASE_MESSAGING_SENDER_ID', firebaseConfig.messagingSenderId],
+  ['VITE_FIREBASE_APP_ID', firebaseConfig.appId],
+] as const;
+
+const missingEnvKeys = requiredEnvKeys.filter(([, value]) => !value).map(([key]) => key);
+if (missingEnvKeys.length > 0) {
+  throw new Error(
+    `Missing required Firebase environment variables: ${missingEnvKeys.join(', ')}. Copy .env.example to .env.local and fill in your Firebase web app config.`
+  );
+}
 
 const databaseId = import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID;
 const resolvedDatabaseId =

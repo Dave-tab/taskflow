@@ -305,6 +305,33 @@ export function ListDetailPage() {
     );
   }
 
+  if (!loading && !list && error) {
+    return (
+      <AppLayout>
+        <div className="space-y-6">
+          <Link
+            to="/dashboard"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 hover:text-stone-900 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            <span>Back to lists</span>
+          </Link>
+
+          <EmptyState
+            icon={<AlertCircle className="w-5 h-5 text-red-700" aria-hidden="true" />}
+            title="Unable to load list"
+            description={error}
+            action={
+              <Link to="/dashboard">
+                <Button>Return to Dashboard</Button>
+              </Link>
+            }
+          />
+        </div>
+      </AppLayout>
+    );
+  }
+
   return (
     <AppLayout>
       <div className="space-y-6">

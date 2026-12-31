@@ -33,18 +33,28 @@ export function AddReminderModal({ isOpen, onClose, lists, onSave }: AddReminder
   const [submitting, setSubmitting] = useState(false);
 
   const textInputRef = useRef<HTMLInputElement>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (!isOpen) return;
-    setText('');
-    setSelectedListId(lists[0]?.id ?? '');
-    setDueDate(`${getTodayDateKey()}T09:00`);
-    setIncludeTime(true);
-    setPriority('medium');
-    setColor('blue');
-    setNotes('');
-    setError(null);
-    window.setTimeout(() => textInputRef.current?.focus(), 30);
+    if (isOpen && !wasOpenRef.current) {
+      setText('');
+      setSelectedListId(lists[0]?.id ?? '');
+      setDueDate(`${getTodayDateKey()}T09:00`);
+      setIncludeTime(true);
+      setPriority('medium');
+      setColor('blue');
+      setNotes('');
+      setError(null);
+      window.setTimeout(() => textInputRef.current?.focus(), 30);
+    }
+    wasOpenRef.current = isOpen;
+  }, [isOpen, lists]);
+
+  useEffect(() => {
+    if (!isOpen || lists.length === 0) return;
+    setSelectedListId((prev) =>
+      prev && lists.some((list) => list.id === prev) ? prev : lists[0].id
+    );
   }, [isOpen, lists]);
 
   const handleToggleTime = (checked: boolean) => {
